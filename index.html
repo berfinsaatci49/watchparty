@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Watch Party 🎬</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #12121a;
+    --bg3: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6af7;
+    --accent2: #f76a8a;
+    --text: #e8e8f0;
+    --text2: #888899;
+    --green: #4af0a0;
+    --orange: #f0a04a;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overflow: hidden; }
+
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* HEADER */
+  #header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #logo { font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
+  #logo span { color: var(--accent2); }
+  #room-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 20px; padding: 4px 10px;
+    font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text2);
+  }
+  #room-chip b { color: var(--text); font-weight: 400; }
+  #invite-btn {
+    margin-left: auto;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px;
+    padding: 6px 14px; font-size: 12px; font-family: 'DM Sans', sans-serif; font-weight: 500;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  #invite-btn:hover { opacity: 0.85; }
+  #nick-area { display: flex; align-items: center; gap: 6px; }
+  #nick-area label { font-size: 11px; color: var(--text2); }
+  #nick-input {
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; color: var(--text); width: 100px;
+    font-family: 'DM Sans', sans-serif;
+  }
+  #nick-btn {
+    background: transparent; border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 11px; color: var(--text2); cursor: pointer;
+  }
+  #nick-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* MAIN */
+  #main { display: flex; flex: 1; min-height: 0; }
+
+  /* VIDEO SIDE */
+  #video-side { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  #url-bar {
+    display: flex; gap: 8px; padding: 10px 12px;
+    background: var(--bg2); border-bottom: 1px solid var(--border);
+  }
+  #url-input {
+    flex: 1; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; color: var(--text);
+    font-family: 'DM Sans', sans-serif; outline: none; transition: border-color 0.2s;
+  }
+  #url-input:focus { border-color: var(--accent); }
+  #load-btn {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 16px; font-size: 12px; color: var(--text);
+    cursor: pointer; font-family: 'DM Sans', sans-serif; white-space: nowrap; transition: border-color 0.2s;
+  }
+  #load-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  #video-wrapper {
+    flex: 1; background: #000; position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #placeholder {
+    text-align: center; padding: 30px;
+  }
+  #placeholder .icon { font-size: 48px; margin-bottom: 12px; }
+  #placeholder h2 { font-size: 16px; font-weight: 500; color: var(--text2); margin-bottom: 6px; }
+  #placeholder p { font-size: 12px; color: #555; line-height: 1.6; }
+  #placeholder .examples { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  #placeholder .ex {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px 8px; font-size: 11px; color: var(--text2);
+    cursor: pointer; transition: border-color 0.2s;
+  }
+  #placeholder .ex:hover { border-color: var(--accent); color: var(--accent); }
+  #site-frame { width: 100%; height: 100%; border: none; display: none; }
+
+  #status-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; background: var(--bg2);
+    border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--text2); flex-shrink: 0;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+  .dot.on { background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  #viewers { margin-left: auto; color: var(--text2); }
+
+  /* WARN */
+  #warn {
+    background: rgba(240,160,74,0.1); border-top: 1px solid rgba(240,160,74,0.3);
+    padding: 8px 12px; font-size: 11px; color: var(--orange);
+    display: none; line-height: 1.5; flex-shrink: 0;
+  }
+
+  /* CHAT SIDE */
+  #chat-side {
+    width: 260px; min-width: 220px;
+    display: flex; flex-direction: column;
+    background: var(--bg2);
+    border-left: 1px solid var(--border);
+  }
+  #chat-head {
+    padding: 12px 14px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px; font-family: 'Space Mono', monospace;
+    letter-spacing: 0.1em; color: var(--text2); text-transform: uppercase;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  #online-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 20px; padding: 2px 7px;
+    font-size: 10px; color: var(--text2); font-family: 'DM Sans', sans-serif;
+  }
+  .badge::before { content:''; width:5px; height:5px; border-radius:50%; background: var(--green); }
+
+  #messages {
+    flex: 1; overflow-y: auto; padding: 10px 10px 6px;
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 0;
+  }
+  #messages::-webkit-scrollbar { width: 3px; }
+  #messages::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 2px; }
+
+  .msg { display: flex; flex-direction: column; gap: 2px; }
+  .msg-meta { font-size: 10px; color: var(--text2); display: flex; gap: 6px; }
+  .msg-meta .name { color: var(--accent); font-weight: 500; }
+  .msg-meta .time { color: #444; }
+  .msg-body {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 0 8px 8px 8px; padding: 6px 9px;
+    font-size: 12px; line-height: 1.5; color: var(--text);
+  }
+  .msg.mine .msg-meta { flex-direction: row-reverse; }
+  .msg.mine .msg-meta .name { color: var(--accent2); }
+  .msg.mine .msg-body { background: rgba(124,106,247,0.15); border-color: rgba(124,106,247,0.3); border-radius: 8px 0 8px 8px; }
+  .msg.system .msg-body {
+    background: transparent; border: none; text-align: center;
+    color: #444; font-size: 10px; font-style: italic; padding: 0;
+  }
+
+  #input-area {
+    padding: 10px; border-top: 1px solid var(--border);
+    display: flex; gap: 6px;
+  }
+  #chat-input {
+    flex: 1; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 10px; font-size: 12px; color: var(--text);
+    font-family: 'DM Sans', sans-serif; resize: none; height: 36px; outline: none;
+    transition: border-color 0.2s;
+  }
+  #chat-input:focus { border-color: var(--accent); }
+  #send-btn {
+    background: var(--accent); border: none; border-radius: 8px;
+    width: 36px; height: 36px; color: #fff; font-size: 15px; cursor: pointer;
+    transition: opacity 0.15s; display: flex; align-items: center; justify-content: center;
+  }
+  #send-btn:hover { opacity: 0.8; }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: rgba(124,106,247,0.9); color: #fff; font-size: 12px;
+    padding: 7px 18px; border-radius: 20px; display: none;
+    pointer-events: none; z-index: 999; font-family: 'DM Sans', sans-serif;
+    backdrop-filter: blur(8px);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div id="logo">watch<span>party</span></div>
+    <div id="room-chip">oda: <b id="room-id">—</b></div>
+    <div id="nick-area">
+      <label>ismin:</label>
+      <input id="nick-input" placeholder="takma ad..." maxlength="18" />
+      <button id="nick-btn" onclick="setNick()">✓</button>
+    </div>
+    <button id="invite-btn" onclick="copyInvite()">🔗 Arkadaşını davet et</button>
+  </div>
+
+  <div id="main">
+    <div id="video-side">
+      <div id="url-bar">
+        <input id="url-input" placeholder="Herhangi bir site URL'si gir... (https://...)" onkeydown="if(event.key==='Enter') loadSite()" />
+        <button id="load-btn" onclick="loadSite()">Yükle →</button>
+      </div>
+      <div id="video-wrapper">
+        <div id="placeholder">
+          <div class="icon">🎬</div>
+          <h2>URL gir ve yükle</h2>
+          <p>Herhangi bir film/dizi sitesinin URL'sini gir.<br>İki tarafta da eşzamanlı açılır.</p>
+          <div class="examples">
+            <span class="ex" onclick="tryExample('https://www.dailymotion.com')">Dailymotion</span>
+            <span class="ex" onclick="tryExample('https://www.plex.tv')">Plex</span>
+            <span class="ex" onclick="tryExample('https://tubitv.com')">Tubi TV</span>
+            <span class="ex" onclick="tryExample('https://vimeo.com')">Vimeo</span>
+          </div>
+        </div>
+        <iframe id="site-frame" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>
+      </div>
+      <div id="warn"></div>
+      <div id="status-bar">
+        <span class="dot" id="dot"></span>
+        <span id="status-text">Arkadaşın bağlanmasını bekliyor...</span>
+        <span id="viewers">👁 1 izleyici</span>
+      </div>
+    </div>
+
+    <div id="chat-side">
+      <div>
+        <div id="chat-head">
+          <span>💬 Sohbet</span>
+        </div>
+        <div id="online-badges" style="padding: 6px 10px; border-bottom: 1px solid var(--border);"></div>
+      </div>
+      <div id="messages">
+        <div class="msg system"><div class="msg-body">Oda hazır — arkadaşını davet et!</div></div>
+      </div>
+      <div id="input-area">
+        <textarea id="chat-input" placeholder="Mesaj yaz..." onkeydown="handleKey(event)"></textarea>
+        <button id="send-btn" onclick="sendMsg()">↑</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+let myNick = "İzleyici" + Math.floor(Math.random()*100);
+let peer = null, conns = [], roomId = null, isHost = false, currentUrl = null;
+
+document.getElementById("nick-input").value = myNick;
+renderOnline([myNick]);
+
+function toast(msg, dur=2200) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.style.display = "block";
+  setTimeout(() => t.style.display = "none", dur);
+}
+
+function sysMsg(text) {
+  const box = document.getElementById("messages");
+  const d = document.createElement("div"); d.className = "msg system";
+  d.innerHTML = `<div class="msg-body">${text}</div>`;
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+
+function appendMsg(nick, text, mine) {
+  const box = document.getElementById("messages");
+  const now = new Date().toLocaleTimeString("tr", {hour:"2-digit",minute:"2-digit"});
+  const d = document.createElement("div"); d.className = "msg" + (mine?" mine":"");
+  d.innerHTML = `<div class="msg-meta"><span class="name">${nick}</span><span class="time">${now}</span></div><div class="msg-body">${text}</div>`;
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+
+function renderOnline(users) {
+  const el = document.getElementById("online-badges");
+  el.innerHTML = users.map(u=>`<span class="badge">${u}</span>`).join("");
+  document.getElementById("viewers").textContent = "👁 " + users.length + " izleyici";
+}
+
+function setNick() {
+  const v = document.getElementById("nick-input").value.trim();
+  if (v) { myNick = v; toast("Hoş geldin, " + myNick + "!"); renderOnline([myNick]); }
+}
+
+function getRoomUrl() {
+  return window.location.href.split("?")[0] + "?room=" + roomId;
+}
+
+function copyInvite() {
+  const url = getRoomUrl();
+  navigator.clipboard.writeText(url)
+    .then(() => toast("✓ Link kopyalandı! Arkadaşına gönder"))
+    .catch(() => { prompt("Bu linki arkadaşına gönder:", url); });
+}
+
+function tryExample(url) {
+  document.getElementById("url-input").value = url;
+  loadSite();
+}
+
+function loadSite() {
+  let url = document.getElementById("url-input").value.trim();
+  if (!url) return;
+  if (!url.startsWith("http")) url = "https://" + url;
+  document.getElementById("url-input").value = url;
+
+  const blocked = ["netflix.com","disneyplus","hulu.com","primevideo","max.com","exxen","gain.tv","blutv"];
+  const isBlocked = blocked.some(b => url.includes(b));
+  const warn = document.getElementById("warn");
+  if (isBlocked) {
+    warn.style.display = "block";
+    warn.innerHTML = "⚠ <b>" + new URL(url).hostname + "</b> iframe görüntülemeyi engeller (güvenlik politikası). Bunun yerine Tubi, Plex, Dailymotion veya doğrudan .mp4 linki dene.";
+  } else { warn.style.display = "none"; }
+
+  currentUrl = url;
+  const f = document.getElementById("site-frame");
+  f.src = url; f.style.display = "block";
+  document.getElementById("placeholder").style.display = "none";
+  sysMsg("Sayfa yüklendi → " + url.slice(0,50) + (url.length>50?"…":""));
+  conns.forEach(c => { if(c.open) c.send({type:"load",url}); });
+}
+
+function sendMsg() {
+  const el = document.getElementById("chat-input");
+  const text = el.value.trim(); if (!text) return;
+  appendMsg(myNick, text, true);
+  conns.forEach(c => { if(c.open) c.send({type:"chat",nick:myNick,text}); });
+  el.value = "";
+}
+
+function handleKey(e) { if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMsg();} }
+
+function updateStatus(connected, count) {
+  const dot = document.getElementById("dot");
+  const st = document.getElementById("status-text");
+  if (connected && count > 1) { dot.className="dot on"; st.textContent="🟢 Bağlı — eşzamanlı izleniyor"; }
+  else if (connected) { dot.className="dot"; st.textContent="Arkadaşın bağlanmasını bekliyor..."; }
+  else { dot.className="dot"; st.textContent="Bağlantı yok"; }
+}
+
+function broadcastOnline() {
+  if (!isHost) return;
+  const users = [myNick, ...conns.filter(c=>c.open).map(c=>c.metadata?.nick||"Misafir")];
+  conns.forEach(c=>{if(c.open)c.send({type:"online",users});});
+  renderOnline(users);
+}
+
+function handleData(data, fromConn) {
+  if (data.type==="chat") {
+    appendMsg(data.nick, data.text, false);
+    if (isHost) conns.forEach(c=>{if(c!==fromConn&&c.open)c.send(data);});
+  } else if (data.type==="load") {
+    currentUrl = data.url;
+    document.getElementById("url-input").value = data.url;
+    const f = document.getElementById("site-frame");
+    f.src = data.url; f.style.display="block";
+    document.getElementById("placeholder").style.display="none";
+    sysMsg("Ev sahibi video yükledi");
+    if (isHost) conns.forEach(c=>{if(c!==fromConn&&c.open)c.send(data);});
+  } else if (data.type==="join") {
+    sysMsg(data.nick + " odaya katıldı 👋");
+    broadcastOnline();
+  } else if (data.type==="online") {
+    renderOnline(data.users);
+    document.getElementById("viewers").textContent = "👁 " + data.users.length + " izleyici";
+  }
+}
+
+function setupConn(conn) {
+  conn.on("data", d => handleData(d, conn));
+  conn.on("close", () => {
+    conns = conns.filter(c=>c!==conn);
+    updateStatus(true, conns.length+1);
+    broadcastOnline();
+    sysMsg("Bir kullanıcı ayrıldı.");
+  });
+}
+
+function init() {
+  const params = new URLSearchParams(window.location.search);
+  const existing = params.get("room");
+  if (existing) {
+    roomId = existing; isHost = false;
+    document.getElementById("room-id").textContent = roomId;
+    peer = new Peer(undefined, {debug:0});
+    peer.on("open", () => {
+      const conn = peer.connect(roomId, {metadata:{nick:myNick}});
+      setupConn(conn); conns.push(conn);
+      conn.on("open", () => {
+        updateStatus(true, 2);
+        conn.send({type:"join",nick:myNick});
+      });
+      conn.on("close", () => { updateStatus(false,1); sysMsg("Ev sahibiyle bağlantı kesildi."); });
+    });
+    peer.on("error", () => { sysMsg("❌ Odaya bağlanılamadı."); updateStatus(false,1); });
+  } else {
+    roomId = "wp-" + Math.random().toString(36).substr(2,6);
+    isHost = true;
+    document.getElementById("room-id").textContent = roomId;
+    peer = new Peer(roomId, {debug:0});
+    peer.on("open", () => updateStatus(true,1));
+    peer.on("connection", conn => {
+      setupConn(conn); conns.push(conn);
+      conn.on("open", () => {
+        if(currentUrl) conn.send({type:"load",url:currentUrl});
+        sysMsg((conn.metadata?.nick||"Misafir")+" katıldı 👋");
+        broadcastOnline();
+        updateStatus(true, conns.length+1);
+      });
+    });
+    peer.on("error", () => updateStatus(false,1));
+  }
+}
+
+init();
+</script>
+</body>
+</html>
